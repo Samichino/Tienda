@@ -87,7 +87,7 @@ table{width:100%;border-collapse:collapse}td{padding:5px 0}
   <section id="v-prod" class="card" hidden>
     <h2>Registrar producto</h2>
     <form id="f">
-      <input id="codigo" placeholder="Código de barras" autocomplete="off">
+      <div class="qrow" style="grid-column:1/3"><input id="codigo" placeholder="Código de barras" autocomplete="off"><button type="button" class="p" id="camCod" aria-label="Escanear código con la cámara">📷</button></div>
       <input id="nombre" placeholder="Nombre" required>
       <input id="costo" type="number" min="0" step="0.01" placeholder="Me costó" required>
       <input id="precio" type="number" min="0" step="0.01" placeholder="Vendo en" required>
@@ -324,9 +324,10 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-a],[data-c
   else if(t.dataset.c){carrito=carrito.filter(c=>c.cid!==+t.dataset.c);pintar();$("q").focus()}
   else if(t.dataset.nuevo){const c=t.dataset.nuevo;noEnc="";$("q").value="";tab("prod");/^\d+$/.test(c)?$("codigo").value=c:$("nombre").value=c}
   else ask("¿Estás de acuerdo en borrar este producto de la lista? Las ventas ya hechas se conservan.").then(ok=>{if(ok){productos=productos.filter(p=>p.id!==+t.dataset.d);guardar();pintar()}})});
-let stream=null,scanOn=false,detector=null,zxr=null,lastCode="",lastT=0;
+let camModo="cobrar",stream=null,scanOn=false,detector=null,zxr=null,lastCode="",lastT=0;
 function cargarZX(){return new Promise((ok,no)=>{if(window.ZXing)return ok();const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
 function leido(c){const now=Date.now();if(c===lastCode&&now-lastT<2000)return;lastCode=c;lastT=now;
+  if(camModo==="codigo"){$("codigo").value=c;if(navigator.vibrate)navigator.vibrate(60);cerrarCam();$("nombre").focus();return}
   const ex=productos.find(p=>p.codigo===c);
   if(ex){agregar(ex.id);$("camMsg").textContent="✓ "+ex.nombre;if(navigator.vibrate)navigator.vibrate(60)}
   else $("camMsg").textContent="Código "+c+" no registrado";
@@ -345,7 +346,7 @@ async function abrirCam(){$("cam").hidden=false;$("camMsg").textContent="Inician
     $("camMsg").textContent="Apunta al código de barras";
   }catch(err){$("camMsg").textContent="No se pudo abrir la cámara. Revisa que el navegador tenga permiso para usarla."}}
 function cerrarCam(){scanOn=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}if(zxr){try{zxr.reset()}catch(e){}zxr=null}$("vid").srcObject=null;$("cam").hidden=true}
-$("camBtn").onclick=abrirCam;$("camOk").onclick=cerrarCam;
+$("camBtn").onclick=()=>{camModo="cobrar";abrirCam()};$("camCod").onclick=()=>{camModo="codigo";abrirCam();$("camTot").textContent=""};$("camOk").onclick=cerrarCam;
 function ask(msg,si="Sí, borrar",solo=false){return new Promise(res=>{$("dlgMsg").textContent=msg;$("dlgSi").textContent=si;$("dlgNo").hidden=solo;$("dlg").hidden=false;$("dlgNo").focus();
   const fin=v=>{$("dlg").hidden=true;$("dlgSi").onclick=null;$("dlgNo").onclick=null;res(v)};$("dlgSi").onclick=()=>fin(true);$("dlgNo").onclick=()=>fin(false)})}
 const firebaseConfig={apiKey:"AIzaSyACQk4HwJlKkrw64x5SS3iKG1WM9sUwukQ",authDomain:"mi-tiendita-chino.firebaseapp.com",projectId:"mi-tiendita-chino",storageBucket:"mi-tiendita-chino.firebasestorage.app",messagingSenderId:"314346803115",appId:"1:314346803115:web:1118070c6cc43e6a9c0cee"};
