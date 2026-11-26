@@ -62,7 +62,10 @@ select{padding:12px;border:1px solid var(--line);border-radius:8px;background:va
 #pago{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}#pago[hidden]{display:none}
 #pago .box{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:360px;width:100%}
 #pago .big{font-size:36px;font-weight:700;margin-bottom:12px}#pago .cambio{font-size:32px;font-weight:700;margin:12px 0;min-height:44px}#pago .acts button{flex:1;padding:14px}#pago input{font-size:24px}#cam video{flex:1;min-height:0;width:100%;object-fit:cover;border-radius:10px;background:#111}
-#camMsg{font-size:18px;text-align:center}#camTot{font-size:26px;font-weight:700;text-align:center}
+#camMsg{font-size:18px;text-align:center}
+#camCtl[hidden]{display:none}
+.camwrap{position:relative;flex:1;min-height:0}.camwrap video{height:100%}
+.camwrap::after{content:"";position:absolute;left:8%;right:8%;top:32%;bottom:32%;border:2px solid rgba(255,255,255,.85);border-radius:8px;pointer-events:none}#camTot{font-size:26px;font-weight:700;text-align:center}
 table{width:100%;border-collapse:collapse}td{padding:5px 0}
 </style>
 </head>
@@ -167,9 +170,10 @@ table{width:100%;border-collapse:collapse}td{padding:5px 0}
 </div></div>
 <div id="dlg" hidden role="dialog" aria-modal="true"><div class="box"><p id="dlgMsg"></p><div class="acts"><button class="g" id="dlgNo">Cancelar</button><button class="p" id="dlgSi">Sí, borrar</button></div></div></div>
 <div id="cam" hidden>
-  <video id="vid" playsinline muted></video>
+  <div class="camwrap"><video id="vid" playsinline muted></video></div>
   <div id="camMsg"></div>
   <div id="camTot"></div>
+  <div class="acts" id="camCtl" hidden><button class="g" id="camTorch" style="color:#fff;border-color:#777">Linterna</button><button class="g" id="camZoom" style="color:#fff;border-color:#777">Zoom 2×</button></div>
   <button class="p" id="camOk">Listo</button>
 </div>
 
@@ -326,26 +330,38 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-a],[data-c
   else ask("¿Estás de acuerdo en borrar este producto de la lista? Las ventas ya hechas se conservan.").then(ok=>{if(ok){productos=productos.filter(p=>p.id!==+t.dataset.d);guardar();pintar()}})});
 let camModo="cobrar",stream=null,scanOn=false,detector=null,zxr=null,lastCode="",lastT=0;
 function cargarZX(){return new Promise((ok,no)=>{if(window.ZXing)return ok();const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
-function leido(c){const now=Date.now();if(c===lastCode&&now-lastT<2000)return;lastCode=c;lastT=now;
+function chequeo(c){if(!/^\d+$/.test(c)||![8,12,13].includes(c.length))return true;let t=0;const L=c.length;for(let i=0;i<L-1;i++)t+=+c[L-2-i]*(i%2===0?3:1);return (10-t%10)%10===+c[L-1]}
+let candCode="",candN=0,candT=0,pista=null,linterna=false,zoomOn=false;
+function leido(c){const now=Date.now();if(!chequeo(c))return;
+  if(c!==candCode||now-candT>1500){candCode=c;candN=1;candT=now;return}
+  candCode="";candN=0;
+  if(c===lastCode&&now-lastT<2000)return;lastCode=c;lastT=now;
   if(camModo==="codigo"){$("codigo").value=c;if(navigator.vibrate)navigator.vibrate(60);cerrarCam();$("nombre").focus();return}
   const ex=productos.find(p=>p.codigo===c);
   if(ex){agregar(ex.id);$("camMsg").textContent="✓ "+ex.nombre;if(navigator.vibrate)navigator.vibrate(60)}
   else $("camMsg").textContent="Código "+c+" no registrado";
   $("camTot").textContent="Total "+m(carrito.reduce((s,x)=>s+subLinea(x),0))}
-async function loop(){if(!scanOn)return;try{const r=await detector.detect($("vid"));if(r.length)leido(r[0].rawValue)}catch(e){}setTimeout(loop,200)}
-async function abrirCam(){$("cam").hidden=false;$("camMsg").textContent="Iniciando cámara…";$("camTot").textContent="Total "+m(carrito.reduce((s,x)=>s+subLinea(x),0));
+async function loop(){if(!scanOn)return;try{const r=await detector.detect($("vid"));if(r.length)leido(r[0].rawValue)}catch(e){}setTimeout(loop,150)}
+function prepararCtl(){const cap=pista&&pista.getCapabilities?pista.getCapabilities():{};
+  $("camTorch").hidden=!cap.torch;$("camZoom").hidden=!cap.zoom;$("camCtl").hidden=!cap.torch&&!cap.zoom;
+  linterna=false;zoomOn=false;$("camTorch").textContent="Linterna";$("camZoom").textContent="Zoom 2×"}
+async function abrirCam(){$("cam").hidden=false;$("camMsg").textContent="Iniciando cámara…";$("camCtl").hidden=true;candCode="";candN=0;
+  $("camTot").textContent="Total "+m(carrito.reduce((s,x)=>s+subLinea(x),0));
   try{
-    if("BarcodeDetector" in window){
-      detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf"]});
-      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
-      $("vid").srcObject=stream;await $("vid").play();scanOn=true;loop();
-    }else{
-      await cargarZX();zxr=new ZXing.BrowserMultiFormatReader();
-      zxr.decodeFromConstraints({video:{facingMode:"environment"}},"vid",r=>{if(r)leido(r.getText())});
-    }
-    $("camMsg").textContent="Apunta al código de barras";
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    const v=$("vid");v.srcObject=stream;await v.play();pista=stream.getVideoTracks()[0];
+    try{await pista.applyConstraints({advanced:[{focusMode:"continuous"}]})}catch(e){}
+    prepararCtl();
+    if("BarcodeDetector" in window){detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf"]});scanOn=true;loop()}
+    else{await cargarZX();const B=ZXing.BarcodeFormat,h=new Map();
+      h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[B.EAN_13,B.EAN_8,B.UPC_A,B.UPC_E,B.CODE_128,B.CODE_39,B.ITF]);h.set(ZXing.DecodeHintType.TRY_HARDER,true);
+      zxr=new ZXing.BrowserMultiFormatReader(h,150);zxr.decodeFromStream(stream,v,r=>{if(r)leido(r.getText())})}
+    $("camMsg").textContent="Apunta al código. Toca la pantalla para enfocar."
   }catch(err){$("camMsg").textContent="No se pudo abrir la cámara. Revisa que el navegador tenga permiso para usarla."}}
-function cerrarCam(){scanOn=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}if(zxr){try{zxr.reset()}catch(e){}zxr=null}$("vid").srcObject=null;$("cam").hidden=true}
+function cerrarCam(){scanOn=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}pista=null;if(zxr){try{zxr.reset()}catch(e){}zxr=null}$("vid").srcObject=null;$("cam").hidden=true}
+$("camTorch").onclick=async()=>{try{linterna=!linterna;await pista.applyConstraints({advanced:[{torch:linterna}]});$("camTorch").textContent=linterna?"Apagar linterna":"Linterna"}catch(e){linterna=false}};
+$("camZoom").onclick=async()=>{try{const z=pista.getCapabilities().zoom;zoomOn=!zoomOn;await pista.applyConstraints({advanced:[{zoom:zoomOn?Math.min(z.max,Math.max(z.min*2,2)):z.min}]});$("camZoom").textContent=zoomOn?"Zoom 1×":"Zoom 2×"}catch(e){zoomOn=false}};
+$("vid").addEventListener("click",async()=>{if(!pista)return;try{await pista.applyConstraints({advanced:[{focusMode:"single-shot"}]});setTimeout(()=>{if(pista)pista.applyConstraints({advanced:[{focusMode:"continuous"}]}).catch(()=>{})},1200)}catch(e){}});
 $("camBtn").onclick=()=>{camModo="cobrar";abrirCam()};$("camCod").onclick=()=>{camModo="codigo";abrirCam();$("camTot").textContent=""};$("camOk").onclick=cerrarCam;
 function ask(msg,si="Sí, borrar",solo=false){return new Promise(res=>{$("dlgMsg").textContent=msg;$("dlgSi").textContent=si;$("dlgNo").hidden=solo;$("dlg").hidden=false;$("dlgNo").focus();
   const fin=v=>{$("dlg").hidden=true;$("dlgSi").onclick=null;$("dlgNo").onclick=null;res(v)};$("dlgSi").onclick=()=>fin(true);$("dlgNo").onclick=()=>fin(false)})}
