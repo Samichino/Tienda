@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mi tienda</title>
-<meta name="app-version" content="1.0">
+<meta name="app-version" content="1.1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f6b4a">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -152,7 +152,7 @@ table{width:100%;border-collapse:collapse}td{padding:5px 0}
 </main>
 <div id="nueva" hidden><span>Hay una versión nueva de la app</span><button id="nuevaBtn">Actualizar</button></div>
 <div id="auth" hidden><div class="box">
-  <h1 id="aTit"></h1><div class="mut" id="aTxt"></div>
+  <h1 id="aTit">Mi tienda</h1><div class="mut" id="aTxt">Cargando…</div>
   <input id="aNom" type="email" placeholder="Correo electrónico" autocomplete="username">
   <input id="aPw" type="password" placeholder="Contraseña" autocomplete="current-password">
   <input id="aPw2" type="password" placeholder="Repite la contraseña" autocomplete="new-password" hidden>
@@ -406,12 +406,12 @@ function escuchar(){
 async function onAuth(u){unsub.forEach(f=>f());unsub=[];
   if(creando)return;
   if(!u){miRol=null;productos=[];ventas=[];usuarios=[];carrito=[];ultP={};ultV={};noEnc="";$("q").value="";mostrarAuth();return}
-  try{const d=await db.collection("usuarios").doc(u.email.toLowerCase()).get();
+  try{const d=await Promise.race([db.collection("usuarios").doc(u.email.toLowerCase()).get(),new Promise((_,no)=>setTimeout(()=>no({message:"La nube tardó demasiado en responder. Revisa tu internet."}),10000))]);
     if(!d.exists){await auth.signOut();$("aErr").textContent="Tu cuenta no tiene acceso. Pídele al líder que te agregue.";return}
     miRol=d.data().rol}catch(e){await auth.signOut();$("aErr").textContent=msgErr(e);return}
   entrar();escuchar()}
-async function mostrarAuth(){$("auth").hidden=false;$("app").hidden=true;
-  try{const d=await db.collection("config").doc("inicio").get();modoSetup=!d.exists}catch(e){modoSetup=false}
+async function mostrarAuth(){$("auth").hidden=false;$("app").hidden=true;$("aTit").textContent="Mi tienda";$("aTxt").textContent="Cargando…";
+  try{const d=await Promise.race([db.collection("config").doc("inicio").get(),new Promise((_,no)=>setTimeout(no,8000))]);modoSetup=!d.exists}catch(e){modoSetup=false;$("aErr").textContent="No se pudo verificar la conexión con la nube. Revisa tu internet."}
   $("aTit").textContent=modoSetup?"Crear cuenta del líder":"Iniciar sesión";
   $("aTxt").textContent=modoSetup?"Esta será la cuenta con acceso a todo. Usa tu correo y elige una contraseña (mínimo 6 caracteres).":"Escribe tu correo y tu contraseña.";
   $("aPw2").hidden=!modoSetup;$("aOlv").hidden=modoSetup;$("aBtn").textContent=modoSetup?"Crear cuenta":"Entrar";
