@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnóstico de Mi tienda</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:16px;max-width:560px;margin:auto;background:#f3f5f1;color:#1d2a24}
+h1{font-size:20px}li{margin:6px 0}.ok{color:#1f6b4a}.mal{color:#b3392f}button{width:100%;padding:14px;font:inherit;font-weight:700;border:0;border-radius:10px;background:#1f6b4a;color:#fff;margin-top:14px}
+pre{white-space:pre-wrap;background:#fff;border:1px solid #d9dfd9;border-radius:8px;padding:10px;font-size:13px}</style></head>
+<body>
+<h1>Diagnóstico de Mi tienda</h1>
+<ul id="r"></ul>
+<button id="fix">Reparar y abrir la app</button>
+<p>Si sigue sin abrir, mándame una captura de esta pantalla.</p>
+<script>
+const L=(t,c)=>{const li=document.createElement("li");li.className=c||"";li.textContent=t;document.getElementById("r").appendChild(li);return li};
+const cfg={apiKey:"AIzaSyACQk4HwJlKkrw64x5SS3iKG1WM9sUwukQ",authDomain:"mi-tiendita-chino.firebaseapp.com",projectId:"mi-tiendita-chino",storageBucket:"mi-tiendita-chino.firebasestorage.app",messagingSenderId:"314346803115",appId:"1:314346803115:web:1118070c6cc43e6a9c0cee"};
+const T=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error("tardó más de "+ms/1000+" s")),ms))]);
+const carga=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("no cargó"));document.head.appendChild(s)});
+document.getElementById("fix").onclick=async()=>{try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs)await r.unregister()}catch(e){}
+ try{for(const k of await caches.keys())await caches.delete(k)}catch(e){}
+ location.href="./index.html?r="+Date.now()};
+(async()=>{
+ try{const rs=await navigator.serviceWorker.getRegistrations();L("Copias guardadas (service workers): "+rs.length,rs.length?"mal":"ok")}catch(e){L("Service workers no disponibles aquí","ok")}
+ try{const ks=await caches.keys();L("Cachés guardadas: "+ks.length+(ks.length?" ("+ks.join(", ")+")":""),"ok")}catch(e){}
+ try{const t=Date.now();const r=await T(fetch("./index.html?c="+t,{cache:"no-store"}),10000);const x=await r.text();const m=x.match(/app-version" content="([^"]+)"/);L("index.html se descarga bien. Versión: "+(m?m[1]:"?")+" ("+(Date.now()-t)+" ms)","ok")}catch(e){L("index.html NO se descarga: "+e.message,"mal")}
+ const base="https://www.gstatic.com/firebasejs/10.12.2/";
+ for(const f of["firebase-app-compat.js","firebase-auth-compat.js","firebase-firestore-compat.js"]){
+  const t=Date.now();try{await T(carga(base+f),12000);L(f+" cargó ("+(Date.now()-t)+" ms)","ok")}catch(e){L(f+" NO cargó: "+e.message+". Tu red o bloqueador no deja entrar a gstatic.com","mal");return}}
+ try{firebase.initializeApp(cfg);const db=firebase.firestore();const t=Date.now();
+  const d=await T(db.collection("config").doc("inicio").get(),10000);
+  L("Firestore responde ("+(Date.now()-t)+" ms). "+(d.exists?"El líder ya está creado.":"Aún no hay líder creado."),"ok")}
+ catch(e){L("Firestore falló: "+(e.code||"")+" "+e.message,"mal")}
+ try{const t=Date.now();await T(fetch("https://identitytoolkit.googleapis.com/",{mode:"no-cors"}),8000);L("Servidor de inicio de sesión alcanzable ("+(Date.now()-t)+" ms)","ok")}catch(e){L("Servidor de inicio de sesión: "+e.message,"mal")}
+ L("Listo. Toca el botón de abajo.","ok");
+})();
+</script></body></html>
