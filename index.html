@@ -3,7 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Caja del día</title>
+<title>Mi tienda</title>
+<meta name="app-version" content="1.0">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f6b4a">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi tienda">
 <style>
 :root{--bg:#f3f5f1;--card:#fff;--ink:#1d2a24;--mut:#66736c;--line:#d9dfd9;--pri:#1f6b4a;--priInk:#fff;--bad:#b3392f;--gain:#1f6b4a;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -39,6 +47,8 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 form input:nth-child(-n+2),form input:nth-child(5),form button{grid-column:1/3}
 .qty{display:flex;align-items:center;gap:8px;margin-left:auto}.qty b{min-width:22px;text-align:center}
 #app[hidden]{display:none}
+#nueva{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:95;background:var(--pri);color:var(--priInk);padding:12px 14px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:10px}#nueva[hidden]{display:none}
+#nueva button{border:0;border-radius:8px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--card);color:var(--ink)}
 #auth{position:fixed;inset:0;z-index:80;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}#auth[hidden]{display:none}
 #auth .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:360px;width:100%;display:grid;gap:10px}#auth h1{font-size:22px;margin:0}
 #ql{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}#ql[hidden]{display:none}
@@ -140,6 +150,7 @@ table{width:100%;border-collapse:collapse}td{padding:5px 0}
     <button class="g" id="salirBtn" style="padding:12px;width:100%">Cerrar sesión</button>
   </section>
 </main>
+<div id="nueva" hidden><span>Hay una versión nueva de la app</span><button id="nuevaBtn">Actualizar</button></div>
 <div id="auth" hidden><div class="box">
   <h1 id="aTit"></h1><div class="mut" id="aTxt"></div>
   <input id="aNom" type="email" placeholder="Correo electrónico" autocomplete="username">
@@ -435,6 +446,11 @@ function iniciarFirebase(){try{firebase.initializeApp(firebaseConfig);auth=fireb
   auth2=firebase.initializeApp(firebaseConfig,"aux").auth();
   auth.onAuthStateChanged(onAuth)}catch(e){$("auth").hidden=false;$("aTit").textContent="Sin conexión";$("aTxt").textContent="No se pudo conectar con la nube. Revisa tu internet y recarga la página.";$("aBtn").hidden=true;$("aNom").hidden=true;$("aPw").hidden=true;$("aOlv").hidden=true}}
 cargarPref();aplicarPref();pintar();iniciarFirebase();
+const APP_VERSION=(document.querySelector('meta[name="app-version"]')||{}).content;
+async function buscarNueva(){try{const r=await fetch("./index.html",{cache:"no-store"}),t=await r.text(),m=t.match(/app-version" content="([^"]+)"/);if(m&&m[1]!==APP_VERSION)$("nueva").hidden=false}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)buscarNueva()});setInterval(buscarNueva,600000);
+$("nuevaBtn").onclick=()=>location.reload();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script>
 </body>
 </html>
